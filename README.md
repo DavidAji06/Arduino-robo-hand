@@ -1,3 +1,4 @@
 # Arduino-robo-hand
-A 3D printed robotic hand that signs numbers in American Sign Language. Type a number on your laptop, and the hand physically forms the correct ASL pose using 5 servo motors.
-Built for Hackabot 2026 — Assistive Tech category.
+Receives Pico 2 number wirelessly, shows guessing interface on OLED.
+User use glowstick to scroll through numbers 0-9 then clicks it to confirm guess.
+Send guess back to Pico 2, track and display score on OLED. Show correct/incorrect on OLED.
