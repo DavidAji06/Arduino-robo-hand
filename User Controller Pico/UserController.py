@@ -7,9 +7,7 @@ class UserController():
         self.joystick = Joystick(x_pin=26, y_pin=27, sw_pin=22)
         
         self.test_number = 0
-        
-    def read_number_in(self):
-        pass
+
     
     
     
