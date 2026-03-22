@@ -71,11 +71,8 @@ class Joystick:
         time.sleep(0.2)  # debounce
 
 
-
-
 class OLEDdisplay(ssd1306.SSD1306_I2C):
-    def __init__(self, w=128, h=64, sdaPinNum=0, slcPinNum=1, f=400000):
-        # init for w=128, h=64, i2c interface
+    def __init__(self, w=128, h=64, sdaPinNum=0, sclPinNum=1, f=400000):
         super().__init__(w, h, I2C(0, sda=Pin(sdaPinNum), scl=Pin(sclPinNum), freq=f))
         self.__current_num = 0
     
@@ -127,7 +124,7 @@ class OLEDdisplay(ssd1306.SSD1306_I2C):
 
 class UserController():
     def __init__(self):
-        self.oled = OLEDdisplay(w=128, h=64, sdaPinNum=0, slcPinNum=1, f=400000)
+        self.oled = OLEDdisplay(w=128, h=64, sdaPinNum=0, sclPinNum=1, f=400000)
         self.joystick = Joystick(x_pin=26, y_pin=27, sw_pin=22)
         
         self.test_number = 0
