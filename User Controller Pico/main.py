@@ -1,8 +1,64 @@
 from machine import Pin, I2C, ADC, SPI
-import ssd1306
+#import ssd1306
 import time
 import random
 from nrf24l01 import NRF24L01
+
+
+# Setup I2C
+i2c = I2C(0, sda=Pin(0), scl=Pin(1), freq=400000)
+addr = 0x3C  # Change if needed
+
+# Send command
+def write_cmd(cmd):
+    i2c.writeto(addr, bytearray([0x00, cmd]))
+
+# Send data
+def write_data(data):
+    i2c.writeto(addr, bytearray([0x40]) + data)
+
+# Initialise SSD1306 (basic sequence)
+def init_display():
+    cmds = [
+        0xAE, # display off
+        0x20, 0x00, # horizontal addressing mode
+        0xB0, # page start
+        0xC8, # COM scan direction
+        0x00, # low column
+        0x10, # high column
+        0x40, # start line
+        0x81, 0xFF, # contrast
+        0xA1, # segment remap
+        0xA6, # normal display
+        0xA8, 0x3F, # multiplex ratio
+        0xA4, # display RAM
+        0xD3, 0x00, # offset
+        0xD5, 0xF0, # clock
+        0xD9, 0x22, # precharge
+        0xDA, 0x12, # COM pins
+        0xDB, 0x20, # VCOM detect
+        0x8D, 0x14, # charge pump
+        0xAF # display ON
+    ]
+    
+    for cmd in cmds:
+        write_cmd(cmd)
+
+# Clear screen
+def clear():
+    for page in range(8):  # 64px / 8
+        write_cmd(0xB0 + page)
+        write_cmd(0x00)
+        write_cmd(0x10)
+        write_data(bytearray([0x00] * 128))
+
+# Fill screen (test)
+def fill():
+    for page in range(8):
+        write_cmd(0xB0 + page)
+        write_cmd(0x00)
+        write_cmd(0x10)
+        write_data(bytearray([0xFF] * 128))
 
 
 class Joystick:
@@ -73,54 +129,88 @@ class Joystick:
 
 
 
-class OLEDdisplay(ssd1306.SSD1306_I2C):
-    def __init__(self, w=128, h=64, sdaPinNum=0, slcPinNum=1, f=400000):
-        # init for w=128, h=64, i2c interface
-        super().__init__(w, h, I2C(0, sda=Pin(sdaPinNum), scl=Pin(sclPinNum), freq=f))
+class OLEDdisplay:
+    def __init__(self, w=128, h=64, sdaPinNum=0, sclPinNum=1, f=400000):
+        self.width = w
+        self.height = h
+        self.addr = 0x3C
+        self.i2c = I2C(0, sda=Pin(sdaPinNum), scl=Pin(sclPinNum), freq=f)
+
         self.__current_num = 0
-    
-    
+
+        self.init_display()
+        self.clear_screen()
+
+    # ----------------------------
+    # Low-level communication
+    # ----------------------------
+    def write_cmd(self, cmd):
+        self.i2c.writeto(self.addr, bytearray([0x00, cmd]))
+
+    def write_data(self, data):
+        self.i2c.writeto(self.addr, bytearray([0x40]) + data)
+
+    # ----------------------------
+    # OLED initialisation
+    # ----------------------------
+    def init_display(self):
+        cmds = [
+            0xAE, 0x20, 0x00, 0xB0, 0xC8,
+            0x00, 0x10, 0x40, 0x81, 0xFF,
+            0xA1, 0xA6, 0xA8, 0x3F, 0xA4,
+            0xD3, 0x00, 0xD5, 0xF0, 0xD9,
+            0x22, 0xDA, 0x12, 0xDB, 0x20,
+            0x8D, 0x14, 0xAF
+        ]
+        for cmd in cmds:
+            self.write_cmd(cmd)
+
+    # ----------------------------
+    # Screen control
+    # ----------------------------
+    def clear_screen(self):
+        for page in range(8):
+            self.write_cmd(0xB0 + page)
+            self.write_cmd(0x00)
+            self.write_cmd(0x10)
+            self.write_data(bytearray([0x00] * 128))
+
+    # ----------------------------
+    # VERY simple number display
+    # (no font system, just debug)
+    # ----------------------------
+    def display_num(self, n: int):
+        self.clear_screen()
+
+        # crude representation: fill part of screen
+        width = int((n + 1) * 12)  # scale number visually
+
+        for page in range(8):
+            self.write_cmd(0xB0 + page)
+            self.write_cmd(0x00)
+            self.write_cmd(0x10)
+            self.write_data(bytearray([0xFF] * width + [0x00] * (128 - width)))
+
+    # ----------------------------
+    # Logic (same as before)
+    # ----------------------------
     def get_current_num(self) -> int:
-        """Return the current number without changing it."""
         return self.__current_num
 
     def set_current_num(self, n: int) -> None:
-        """Set current number and update the display."""
         if 0 <= n <= 9:
             self.__current_num = n
-            self.display_num(self.__current_num, x=0, y=0)
-
-
-    def clear_screen(self) -> None:
-        """Clear the display."""
-        self.fill(0)
-        self.show()
-
-    def display_num(self, n: int, x: int = 0, y: int = 0) -> None:
-        """Display a number at given coordinates."""
-        self.clear_screen()
-        self.text(str(n), x, y)
-        self.show()
-
+            self.display_num(n)
 
     def next_num(self) -> int:
-        """Increment number 0-9 cyclically and return it."""
         self.__current_num = (self.__current_num + 1) % 10
-        self.display_num(self.__current_num, x=0, y=0)
+        self.display_num(self.__current_num)
         return self.__current_num
 
     def prev_num(self) -> int:
-        """Decrement number 0-9 cyclically and return it."""
         self.__current_num = (self.__current_num - 1) % 10
-        self.display_num(self.__current_num, x=0, y=0)
+        self.display_num(self.__current_num)
         return self.__current_num
-
-
-    def display_message(self, msg: str, x: int = 0, y: int = 0) -> None:
-        """Display arbitrary text on the screen."""
-        self.clear_screen()
-        self.text(msg, x, y)
-        self.show()
 
 
 
